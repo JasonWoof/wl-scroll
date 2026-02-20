@@ -40,7 +40,7 @@ impl wayland_client::Dispatch<WlRegistry, ()> for AppData { fn event(
 }}
 
 fn usage(arg0: &str) -> ! {
-    eprintln!("Usage: {} up|down", arg0);
+    eprintln!("Usage: {} up|down|left|right", arg0);
     std::process::exit(1);
 }
 
