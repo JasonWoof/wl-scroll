@@ -41,6 +41,7 @@ impl wayland_client::Dispatch<WlRegistry, ()> for AppData { fn event(
 
 fn usage(arg0: &str) -> ! {
     eprintln!("Usage: {} up|down|left|right", arg0);
+    eprintln!("  Send a mouse scroll-wheel event to the Wayland compositor");
     std::process::exit(1);
 }
 

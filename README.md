@@ -7,11 +7,7 @@ A tiny utility to send mouse-wheel scroll events to your wayland compositor.
 usage
 -----
 
-`wl-scroll up`
-`wl-scroll down`
-`wl-scroll left`
-`wl-scroll right`
-
+`wl-scroll up|down|left|right`
 
 development
 -----------
