@@ -1,6 +1,7 @@
 use wayland_client::protocol::wl_registry;
 use wayland_client::protocol::wl_registry::WlRegistry;
-use wayland_client::protocol::wl_pointer;
+use wayland_client::protocol::wl_pointer::Axis;
+use wayland_client::protocol::wl_pointer::AxisSource;
 use wayland_client::Connection;
 use wayland_client::QueueHandle;
 use wayland_protocols_wlr::virtual_pointer::v1::client::zwlr_virtual_pointer_manager_v1;
@@ -8,16 +9,29 @@ use wayland_protocols_wlr::virtual_pointer::v1::client::zwlr_virtual_pointer_man
 use wayland_protocols_wlr::virtual_pointer::v1::client::zwlr_virtual_pointer_v1;
 use wayland_protocols_wlr::virtual_pointer::v1::client::zwlr_virtual_pointer_v1::ZwlrVirtualPointerV1;
 
+#[derive(Clone, Copy)]
+enum Gesture {
+    Up,
+    Down,
+    Left,
+    Right,
+}
+
 struct AppData {
-    axis: wl_pointer::Axis,
-    distance: f64,
+    gesture: Gesture,
     done: bool,
 }
 
-fn scroll (pointer: &ZwlrVirtualPointerV1, axis: wl_pointer::Axis, distance: f64) {
+fn send_gesture_events (pointer: &ZwlrVirtualPointerV1, gesture: Gesture) {
+    let (axis, distance): (Axis, f64) = match gesture {
+        Gesture::Up =>    (Axis::VerticalScroll,   -15.0),
+        Gesture::Down =>  (Axis::VerticalScroll,    15.0),
+        Gesture::Left =>  (Axis::HorizontalScroll, -15.0),
+        Gesture::Right => (Axis::HorizontalScroll,  15.0),
+    };
     let time = std::time::UNIX_EPOCH.elapsed().unwrap().as_millis() as u32;
     pointer.axis(time, axis, distance);
-    pointer.axis_source(wl_pointer::AxisSource::Wheel);
+    pointer.axis_source(AxisSource::Wheel);
     pointer.frame();
 }
 
@@ -33,7 +47,7 @@ impl wayland_client::Dispatch<WlRegistry, ()> for AppData { fn event(
         if interface == "zwlr_virtual_pointer_manager_v1" {
             let manager = registry.bind::<ZwlrVirtualPointerManagerV1, _, _>(name, version, qh, ());
             let pointer = manager.create_virtual_pointer(None, &qh, ());
-            scroll(&pointer, state.axis, state.distance);
+            send_gesture_events(&pointer, state.gesture);
             state.done = true;
         }
     }
@@ -51,17 +65,16 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     if args.len() != 1 {
         usage(&arg0);
     }
-    let (axis, distance): (wl_pointer::Axis, f64) = match args.next() {
-        Some(arg) if arg == "up" =>    (wl_pointer::Axis::VerticalScroll,   -15.0),
-        Some(arg) if arg == "down" =>  (wl_pointer::Axis::VerticalScroll,    15.0),
-        Some(arg) if arg == "left" =>  (wl_pointer::Axis::HorizontalScroll, -15.0),
-        Some(arg) if arg == "right" => (wl_pointer::Axis::HorizontalScroll,  15.0),
+    let gesture: Gesture = match args.next() {
+        Some(arg) if arg == "up" =>    Gesture::Up,
+        Some(arg) if arg == "down" =>  Gesture::Down,
+        Some(arg) if arg == "left" =>  Gesture::Left,
+        Some(arg) if arg == "right" => Gesture::Right,
         _ => usage(&arg0)
     };
 
     let mut app_data = AppData {
-        axis,
-        distance,
+        gesture,
         done: false,
     };
 
